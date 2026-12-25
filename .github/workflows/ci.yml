@@ -1,0 +1,33 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Middleware tests
+        working-directory: selfhost
+        run: python3 -m unittest discover tests -v
+      - name: Checker tests
+        working-directory: checker
+        run: python3 -m unittest discover tests -v
+
+  scrub:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Scrub scan (internal addresses and names)
+        run: |
+          pattern='100\.[0-9]+\.[0-9]+\.[0-9]+|192\.168\.[0-9]+\.[0-9]+|3[d]sai|[K]evin|kevin[l]o|[G]reen|[T]BD|muse-[c]ollab'
+          if grep -RInE "$pattern" . --exclude-dir=.git; then
+            echo "::error::Scrub scan found internal addresses or names (see above)."
+            exit 1
+          fi
+          echo "Scrub scan clean."
