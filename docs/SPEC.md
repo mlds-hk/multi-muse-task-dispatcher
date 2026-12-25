@@ -184,9 +184,9 @@ Design only; not yet built.
 
 ## 12. SelfHost edition: middleware API shape
 
-Protocol-level shape only; no production code is included in this
-repository yet. A reference implementation will follow if there is real
-interest.
+The reference implementation is in [`selfhost/`](../selfhost/) (middleware)
+and [`checker/`](../checker/) (zero-token checker), generalised from the
+production system. Installation: [SELFHOST.md](SELFHOST.md).
 
 - Create task (title, worker, background, goal, boundaries, deliverables,
   criteria, origin reference, optional `depends_on`).

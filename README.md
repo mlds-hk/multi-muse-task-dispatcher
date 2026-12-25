@@ -20,13 +20,16 @@ receive a webhook, can sit on the same dispatch desk.
 
 ## Status — please read first
 
-This repository currently publishes the **story, the protocol spec, and the
-design**. It does not yet ship installable code.
+The **SelfHost edition code is published and installable**; the Lite
+edition is still design-stage.
 
-- **SelfHost edition: production-proven pattern.** We run it daily (private
-  Gitea + middleware). The protocol in [docs/SPEC.md](docs/SPEC.md) is
-  extracted from that production system. A clean reference implementation
-  will follow if there is real interest.
+- **SelfHost edition: production-proven, code in [`selfhost/`](selfhost/).**
+  We run it daily (private Gitea + middleware, dozens of real tasks done).
+  The middleware (zero-dependency Python + SQLite, Docker) and the
+  zero-token checker ([`checker/`](checker/)) are here, generalised from
+  our production system: no hardcoded addresses, safe defaults, tests
+  included. Start with the [installation guide](docs/SELFHOST.md).
+  The protocol is in [docs/SPEC.md](docs/SPEC.md).
 - **Lite edition: design + roadmap, not yet available.** The design below is
   worked out and its known limitations are documented, but the Lite checker
   has not been built or tested yet. We would rather say that plainly than
@@ -131,6 +134,7 @@ happily.
 
 ## Read more
 
+- [SelfHost installation guide](docs/SELFHOST.md) · [繁體中文](docs/SELFHOST.zh-HK.md)
 - [Protocol spec](docs/SPEC.md)
 - The story: [English](docs/article-en.md) ·
   [繁體中文（香港）](docs/article-zh-hk.md) ·

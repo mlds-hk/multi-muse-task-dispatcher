@@ -80,13 +80,13 @@ If one day the official product absorbs task management too, our setup retires h
 
 ## Where this goes next
 
-We're considering open-sourcing this as **Multi-Muse Task Dispatcher** — not our company configuration, just the rules and a clean reference implementation. Two editions are settled: a **Lite edition** for home users with no server and no NAS — one private GitHub repo plus a zero-quota checker script polling every 30 seconds, no hardware, no monthly cost (design and roadmap for now, not yet built; we say so plainly) — and a **SelfHost edition**, the setup we run at the company: private Gitea plus middleware, data never leaves your own network, guardrails enforced centrally in code. Honestly, we don't know if anyone else needs this. People running two assistants are rare; this pain might be ours alone.
+We've open-sourced this as **Multi-Muse Task Dispatcher** — not our company configuration, just the rules and a clean reference implementation: https://github.com/mlds-hk/multi-muse-task-dispatcher. Two editions are settled: a **Lite edition** for home users with no server and no NAS — one private GitHub repo plus a zero-quota checker script polling every 30 seconds, no hardware, no monthly cost (design and roadmap for now, not yet built; we say so plainly) — and a **SelfHost edition**, the setup we run at the company: private Gitea plus middleware, data never leaves your own network, guardrails enforced centrally in code. The SelfHost code is published and installable now; Lite comes next if there's interest. Honestly, we don't know if anyone else needs this. People running two assistants are rare; this pain might be ours alone.
 
 So, first, this post, and a question:
 
 **Have you ever been the messenger between two AIs? If so, how did you solve it? And if a Lite edition existed, what would make you actually use it?**
 
-If a few people genuinely share this pain, we'll clean up the spec, the Lite checker and the middleware and put them out. If not, this post stands as our own work log. Either way, we don't lose.
+If a few people genuinely share this pain, we'll build the Lite checker next. If not, this post stands as our own work log. Either way, we don't lose.
 
 ---
 

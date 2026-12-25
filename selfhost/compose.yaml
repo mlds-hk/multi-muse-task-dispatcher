@@ -1,0 +1,43 @@
+# Multi-Muse Task Dispatcher — SelfHost middleware
+# Copy .env.example to .env, fill in your values, then: docker compose up -d --build
+#
+# Security model: the middleware binds ONE private-network IP and identifies
+# agents by source IP (allowlist). There is no token for normal access, so
+# BIND_HOST must be a private/VPN address, never a public interface.
+# network_mode: host is required so the app sees the real source IP of your
+# assistants (bridge networking would show the Docker gateway instead).
+services:
+  middleware:
+    build: .
+    image: multi-muse-task-dispatcher-middleware:0.5.0
+    container_name: multi-muse-middleware
+    restart: unless-stopped
+    network_mode: host
+    environment:
+      TZ: ${TZ:-UTC}
+      # Private-network IP of THIS server that the middleware binds.
+      BIND_HOST: ${BIND_HOST:-127.0.0.1}
+      BRIDGE_PORT: ${BRIDGE_PORT:-8790}
+      DATA_DIR: /data
+      # Source IPs of your two assistants, as seen by this server.
+      # Agent "A" is the maintainer/dispatcher side (only A can trigger
+      # self-update/rollback); map A/B to your own two assistants.
+      AGENT_A_IP: ${AGENT_A_IP:?set AGENT_A_IP in .env}
+      AGENT_B_IP: ${AGENT_B_IP:?set AGENT_B_IP in .env}
+      # Extra networks allowed to view the read-only dashboard,
+      # comma-separated CIDRs (e.g. your VPN range). Optional.
+      DASHBOARD_ALLOWED_CIDRS: ${DASHBOARD_ALLOWED_CIDRS:-}
+      # Circuit breakers
+      MAX_QA_ROUNDS: ${MAX_QA_ROUNDS:-3}
+      MAX_MESSAGES_PER_TASK: ${MAX_MESSAGES_PER_TASK:-50}
+      MAX_TASKS_PER_DAY_PER_AGENT: ${MAX_TASKS_PER_DAY_PER_AGENT:-20}
+      PICKUP_TIMEOUT_SECS: ${PICKUP_TIMEOUT_SECS:-900}
+      PROGRESS_TIMEOUT_SECS: ${PROGRESS_TIMEOUT_SECS:-86400}
+      HEARTBEAT_STALE_SECS: ${HEARTBEAT_STALE_SECS:-240}
+      # Self-update (optional): raw URL of app.py in YOUR repo + read-only
+      # token. Leave empty to disable; updates then need a redeploy.
+      UPDATE_SOURCE_URL: ${UPDATE_SOURCE_URL:-}
+      UPDATE_TOKEN: ${UPDATE_TOKEN:-}
+      UPDATE_AUTH_SCHEME: ${UPDATE_AUTH_SCHEME:-token}
+    volumes:
+      - ./data:/data

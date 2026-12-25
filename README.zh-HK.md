@@ -12,9 +12,9 @@ Muse 係第一個參考實作。協議本身係通用嘅：任何助理，只要
 
 ## 狀態——請先睇呢節
 
-呢個 repo 而家公開嘅係**故事、協議 spec 同設計**，未有可安裝嘅 code。
+**SelfHost 版 code 已公開，可以安裝**；Lite 版仍然係設計階段。
 
-- **SelfHost 版：生產驗證過嘅模式。**我哋日日用緊（私人 Gitea + 中間層），已完成幾十件真任務。[docs/SPEC.md](docs/SPEC.md)（英文）入面嘅協議係由嗰套生產系統抽出嚟嘅。如果真係有人有興趣，乾淨嘅參考實作會跟住推出。
+- **SelfHost 版：生產驗證過，code 喺 [`selfhost/`](selfhost/)。**我哋日日用緊（私人 Gitea + 中間層），已完成幾十件真任務。中間層（零依賴 Python + SQLite，Docker）同零 token checker（[`checker/`](checker/)）都喺度，由我哋生產系統通用化出嚟：冇寫死地址、安全預設、附 tests。由[安裝指南](docs/SELFHOST.zh-HK.md)開始。協議喺 [docs/SPEC.md](docs/SPEC.md)（英文）。
 - **Lite 版：設計加路線圖，未推出。**下面嘅設計已經諗通，已知限制亦寫明，但 Lite 檢查器未起好、未測試。我哋寧願講明，唔好承諾未起好嘅嘢。
 
 如果你都有同樣痛點，話俾我哋知——意見同討論正正決定下一步起乜。特別想知：**要有啲乜，你先會用 Lite 版？**
@@ -61,6 +61,7 @@ Cloudflare（Workers/D1/Pages）只係可選附加功能——例如兩個 VM �
 
 ## 延伸閱讀
 
+- [SelfHost 安裝指南](docs/SELFHOST.zh-HK.md) · [English](docs/SELFHOST.md)
 - [協議 spec](docs/SPEC.md)（英文）
 - 故事：[繁體中文（香港）](docs/article-zh-hk.md) ·
   [繁體中文（台灣）](docs/article-zh-tw.md) ·
