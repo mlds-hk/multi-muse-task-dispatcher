@@ -152,8 +152,11 @@ thread):
 
 - [SelfHost installation guide](docs/SELFHOST.md) · [繁體中文](docs/SELFHOST.zh-HK.md)
 - [Record repo guide](docs/RECORD-REPO.md) · [繁體中文](docs/RECORD-REPO.zh-HK.md)
-- [Dashboard Space package](dashboard/README.md)
-- [Protocol spec](docs/SPEC.md)
+- [Dashboard Space package](dashboard/README.md) ·
+  install: [English](dashboard/INSTALL.en.md) · [繁體中文](dashboard/INSTALL.md)
+- [Protocol spec](docs/SPEC.md) · [繁體中文](docs/SPEC.zh-HK.md)
+- [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md) ·
+  [Changelog](CHANGELOG.md)
 - The story: [English](docs/article-en.md) ·
   [繁體中文（香港）](docs/article-zh-hk.md) ·
   [繁體中文（台灣）](docs/article-zh-tw.md)

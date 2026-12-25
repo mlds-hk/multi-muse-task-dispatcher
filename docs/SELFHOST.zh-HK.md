@@ -73,7 +73,64 @@ Code 入面 agent ID 係 **A** 同 **B**，對應返你自己兩個助理：A �
 - 熔斷喺 code 硬執行：問答回合（預設 3，超限自動 BLOCKED）、每任務訊息（50）、每 agent 每日新任務（20）、接工／進度 watchdog 逾時、WAITING 任務唔會被 watchdog 誤判卡住。
 - 共用硬件：`POST /api/gpu/acquire` / `release`（GPU0/GPU1 鎖，帶 TTL）。你共用硬件唔同嘅話改 code 入面資源名。
 - 額度：每個助理經 `POST /api/quota` 自報，dashboard 顯示。訂閱額度冇 API，自報就係來源。
-- 完整協議：[SPEC.md](SPEC.md)（英文）。API 路由喺 `selfhost/app.py` 嘅 `Handler._dispatch`。
+- 完整協議：[SPEC.zh-HK.md](SPEC.zh-HK.md) · [English](SPEC.md)。API 路由喺 `selfhost/app.py` 嘅 `Handler._dispatch`。
+
+### 助理規矩（寫入每個助理嘅長期指示）
+
+- **主人唔做傳聲筒。**派工、問題、答案、交代全部經中間層同記錄 repo
+  移動；永遠唔好叫人類喺聊天室之間搬進度。
+- **派工方主動交代**返 origin chat：接工、問題、里程碑、卡住、完成——
+  有實質內容，唔使主人問。
+- **升級必須帶內容、批准範圍同選項**，寫入 `decision_request`——
+  唔准得個 ID。
+- **超過 20 分鐘冇更新當卡住**：向主人交代已知情況，同派工方負責嘅
+  下一步。
+- **Auto-closeout（自動結案）**：完成證據即刻入 thread；執行者之後卡
+  超過 20 分鐘但證據齊，後備助理驗收證據、結案（里程碑 + `DONE`），
+  唔使問主人。`DONE` 要 closeout 清單齊（結果入 thread、交付物入
+  記錄 repo、狀態更新）。只有真決定、新授權、新風險先升級主人。
+- **`depends_on` 只用真依賴**——下游要等上游產出先開到工嗰種。預設
+  平行派工。
+- **Space 同步用安裝包，唔准重寫**：將 source + 安裝指示打包入記錄
+  repo，俾另一個助理原封不動安裝。
+
+### Heartbeat 同額度：邊個報、幾耐報一次
+
+- **被叫醒做嘢嗰陣**：checker 叫醒助理處理任務嗰陣，助理先 post
+  heartbeat（`POST /api/heartbeat`）同額度自報（`POST /api/quota`），
+  先至開工。Dashboard 喺最緊要嗰陣就係新鮮嘅。
+- **閒置嗰陣**：900 秒平台兜底叫醒做同一樣嘢——查一次
+  pending/reporting、post heartbeat + 額度、瞓返。陳舊程度封頂約
+  15 分鐘，又唔使燒額度輪詢。
+- **額度數字由主人俾，唔准估。**訂閱額度冇 API；主人喺平台 app 睇
+  用量／重置時間，話俾助理知，助理照實自報。數字舊就標明舊——
+  dashboard 會標示陳舊數字，標明舊好過作一個新嘅。
+
+## 最後驗收：端到端 loop test
+
+五步全部用真助理喺兩邊行過，先算裝好。用即棄測試任務。
+
+1. **派工 A → B。**助理 A 開一件細任務俾 B（例如「寫一行測試檔」），
+   帶 `origin_chat_id`/`origin_chat_title`。預期：B 嘅 checker 約
+   30 秒內叫醒 B，B 接工開工，A 唔使問就喺 origin chat 交代接工。
+2. **依賴等候 + 自動放行。**A 開上游任務，再開下游任務，
+   `depends_on` 指向上游。預期：下游坐喺 `WAITING`（唔入 B 嘅
+   pending、接工被拒、dashboard 寫明等緊邊件）；上游一到 `DONE`，
+   下游自動放行去 `DELIVERED`，只放行一次，B 被叫醒。
+3. **BLOCKED 升級 + 主人決定。**B post 一個帶內容、批准範圍同選項
+   嘅 `decision_request`，任務轉 `BLOCKED`。預期：A 將完整請求
+   （唔係得個 ID）交俾主人；主人決定以 `decision` 訊息記錄，
+   任務恢復。
+4. **交付物入記錄 repo。**B 將測試交付物存入記錄 repo 嘅
+   `results/<task-id>/`（先 `pull --rebase`，commit message 寫明
+   任務），更新 `STATUS.md`，再將任務標 `DONE`，結果帶 commit hash。
+   預期：A pull 得到，睇到檔案同狀態行。
+5. **交代去 origin。**上面每個里程碑（接工、卡住、放行、完成）經
+   reporting queue 到達 origin chat，每項只到一次。預期：主人全程
+   唔使問「有進度未？」，亦冇任何一項交代兩次。
+
+五步全過 → 三層（記錄 repo、中間層、checker）一齊證明通。任何一步
+唔過 → 先修好嗰層，先至做真工作。
 
 ## 更新
 

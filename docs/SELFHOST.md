@@ -140,6 +140,78 @@ Per assistant:
 - Full protocol: [SPEC.md](SPEC.md). API routes are listed in
   `selfhost/app.py` (`Handler._dispatch`).
 
+### Assistant rules (record these in each assistant's long-term instructions)
+
+- **The owner is never the messenger.** Dispatch, questions, answers and
+  reports move through the middleware and the record repo; never ask the
+  human to carry progress between chats.
+- **Dispatcher reports proactively** to the origin chat: pickup,
+  questions, milestones, blocks, completion — with substance, unasked.
+- **Escalations carry content, approval scope and options** in the
+  `decision_request` — never an ID alone.
+- **Silence over 20 minutes means stuck**: surface it with what is known
+  and a named next step owned by the dispatcher.
+- **Auto-closeout**: completion evidence goes in the thread immediately;
+  if the executor stalls over 20 minutes with evidence complete, the
+  fallback assistant verifies and closes out (milestone + `DONE`)
+  without asking the owner. `DONE` requires the closeout checklist
+  complete (result in thread, deliverables in the record repo, status
+  updated). Only real decisions, new authorizations or new risks
+  escalate.
+- **`depends_on` only for real dependencies** — downstream cannot start
+  until upstream output exists. Default is parallel dispatch.
+- **Sync Spaces by install package, never by rewrite**: package source +
+  install instructions into the record repo for the other assistant to
+  install as-is.
+
+### Heartbeat and quota: who reports, how often
+
+- **When woken to work**: whenever the checker wakes an assistant to
+  handle a task, the assistant first posts a heartbeat
+  (`POST /api/heartbeat`) and a quota self-report (`POST /api/quota`),
+  then works. This keeps the dashboard fresh exactly when it matters.
+- **When idle**: the 900s platform fallback wake-up does the same —
+  check pending/reporting once, post heartbeat + quota, go back to
+  sleep. That bounds staleness at ~15 minutes without burning quota on
+  polling.
+- **Quota numbers come from the owner, never guessed.** Subscription
+  quota has no API; the owner reads usage/reset from the platform app
+  and tells the assistant, and the assistant self-reports exactly that.
+  If the figure is old, report it as stale — the dashboard labels stale
+  figures, and a labelled stale number beats an invented fresh one.
+
+## Final acceptance: end-to-end loop test
+
+Do not call the install done until all five steps pass with real
+assistants on both sides. Use throwaway test tasks.
+
+1. **Dispatch A → B.** Assistant A creates a small task for B (e.g.
+   "write a one-line test file") with `origin_chat_id`/`origin_chat_title`
+   set. Expected: B's checker wakes B within ~30s, B picks up and starts,
+   and A reports the pickup in the origin chat unasked.
+2. **Dependency wait + auto-release.** A creates an upstream task and a
+   downstream task with `depends_on` pointing at it. Expected: downstream
+   sits in `WAITING` (not in B's pending list, pickup rejected, dashboard
+   shows what it waits on); when upstream reaches `DONE`, downstream
+   auto-releases to `DELIVERED` exactly once and B is woken.
+3. **BLOCKED escalation + owner decision.** B posts a `decision_request`
+   carrying content, approval scope and options, marking the task
+   `BLOCKED`. Expected: A surfaces it to the owner with the full request
+   (not just an ID); the owner's decision is recorded as a `decision`
+   message and the task resumes.
+4. **Deliverables to the record repo.** B archives the test deliverable
+   under `results/<task-id>/` in the record repo (`pull --rebase` first,
+   commit message naming the task), updates `STATUS.md`, and marks the
+   task `DONE` with the commit hash in the result. Expected: A can pull
+   and see the file and the status line.
+5. **Reporting to origin.** Every milestone above (pickup, block,
+   release, completion) reaches the origin chat via the reporting queue,
+   each exactly once. Expected: the owner never had to ask "any
+   progress?", and nothing was announced twice.
+
+All five pass → the three layers (record repo, middleware, checker) are
+proven together. Any step fails → fix that layer before real work.
+
 ## Updating
 
 - With self-update configured: agent A pushes the new `app.py` to your

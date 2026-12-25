@@ -1,5 +1,7 @@
 # Multi-Muse Task Dispatcher — Protocol Spec
 
+**English** | [繁體中文](SPEC.zh-HK.md)
+
 Version: 0.1 (draft for discussion)
 
 This spec describes the protocol behind Multi-Muse Task Dispatcher: a
@@ -207,3 +209,48 @@ source-address allowlisting that distinguishes the assistants; normal
 access needs no shared secret, and administration/update paths keep their
 own protection. Exact deployment details belong to the reference
 implementation, not this spec.
+
+## 13. Assistant operating rules
+
+The code enforces states, limits and wake-up. The following rules are
+for the assistants themselves; they are what makes the system trustworthy
+in daily use, and every assistant in the setup should record them in its
+own long-term instructions.
+
+1. **The owner is never the messenger.** Assistants dispatch, ask,
+   answer and report through the dispatch desk and the record repo. If
+   information needs to move between assistants, the assistants move it —
+   never ask the human to copy progress, questions or answers between
+   chats.
+2. **Dispatcher reports proactively.** Whoever dispatched a task reports
+   pickup, questions, milestones, blocks and completion back to the
+   origin (the chat or place where the task was given), with substance,
+   without being asked. Finished-but-unreported is a failure (section 8).
+3. **Escalations carry content, scope and options.** A
+   `decision_request` must say what the task is, what approval is being
+   asked for, and the options (including combinations where they make
+   sense) — never an ID alone (section 6).
+4. **Silence over 20 minutes means stuck.** A task with no update for
+   over 20 minutes is treated as stuck: surface it to the owner with
+   what is known and a named next step owned by the dispatcher (take
+   over, restart, or a decision for the owner). Never let work sit
+   silent, and never tell the owner to go look in the other assistant's
+   chat.
+5. **Auto-closeout.** Completion evidence goes into the task thread
+   immediately. If the executing instance then stalls for over 20
+   minutes with the evidence complete, the fallback assistant verifies
+   the evidence and closes out (milestone + `DONE`) without asking the
+   owner. `DONE` requires the closeout checklist complete: result
+   summary in the thread, deliverables archived in the record repo,
+   status updated. Only real decisions, new authorizations, or new
+   risks escalate to the owner.
+6. **`depends_on` only for real dependencies.** Sequence tasks only when
+   downstream work cannot start until upstream output exists. Independent
+   tasks dispatch in parallel by default; never sequence them just to
+   avoid interrupting the other assistant or to try the feature
+   (section 3).
+7. **Sync Spaces by install package, never by rewrite.** When one
+   assistant's Space (e.g. the dashboard) updates, package the source
+   plus install instructions into the record repo for the other assistant
+   to install as-is. Never dispatch a rewrite-from-spec of a Space that
+   already exists on one side.

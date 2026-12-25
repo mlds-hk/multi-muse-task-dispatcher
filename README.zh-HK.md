@@ -14,7 +14,7 @@ Muse 係第一個參考實作。協議本身係通用嘅：任何助理，只要
 
 **SelfHost 版 code 已公開，可以安裝**；Lite 版仍然係設計階段。
 
-- **SelfHost 版：生產驗證過，code 喺 [`selfhost/`](selfhost/)。**我哋日日用緊（私人 Gitea + 中間層），已完成幾十件真任務。中間層（零依賴 Python + SQLite，Docker）同零 token checker（[`checker/`](checker/)）都喺度，由我哋生產系統通用化出嚟：冇寫死地址、安全預設、附 tests。由[安裝指南](docs/SELFHOST.zh-HK.md)開始。交付檔案存去私人記錄 repo（你嘅 Gitea/GitHub）——見 [docs/RECORD-REPO.zh-HK.md](docs/RECORD-REPO.zh-HK.md) 同 [`record-repo-template/`](record-repo-template/)。協議喺 [docs/SPEC.md](docs/SPEC.md)（英文）。
+- **SelfHost 版：生產驗證過，code 喺 [`selfhost/`](selfhost/)。**我哋日日用緊（私人 Gitea + 中間層），已完成幾十件真任務。中間層（零依賴 Python + SQLite，Docker）同零 token checker（[`checker/`](checker/)）都喺度，由我哋生產系統通用化出嚟：冇寫死地址、安全預設、附 tests。由[安裝指南](docs/SELFHOST.zh-HK.md)開始。交付檔案存去私人記錄 repo（你嘅 Gitea/GitHub）——見 [docs/RECORD-REPO.zh-HK.md](docs/RECORD-REPO.zh-HK.md) 同 [`record-repo-template/`](record-repo-template/)。協議喺 [docs/SPEC.zh-HK.md](docs/SPEC.zh-HK.md)。
 - **Lite 版：設計加路線圖，未推出。**下面嘅設計已經諗通，已知限制亦寫明，但 Lite 檢查器未起好、未測試。我哋寧願講明，唔好承諾未起好嘅嘢。
 
 如果你都有同樣痛點，話俾我哋知——意見同討論正正決定下一步起乜。特別想知：**要有啲乜，你先會用 Lite 版？**
@@ -74,8 +74,11 @@ Cloudflare（Workers/D1/Pages）只係可選附加功能——例如兩個 VM �
 
 - [SelfHost 安裝指南](docs/SELFHOST.zh-HK.md) · [English](docs/SELFHOST.md)
 - [記錄 repo 指南](docs/RECORD-REPO.zh-HK.md) · [English](docs/RECORD-REPO.md)
-- [Dashboard Space 安裝包](dashboard/README.md)
-- [協議 spec](docs/SPEC.md)（英文）
+- [Dashboard Space 安裝包](dashboard/README.md) ·
+  安裝：[繁體中文](dashboard/INSTALL.md) · [English](dashboard/INSTALL.en.md)
+- [協議 spec](docs/SPEC.zh-HK.md) · [English](docs/SPEC.md)
+- [貢獻指南](CONTRIBUTING.zh-HK.md) · [保安政策](SECURITY.zh-HK.md) ·
+  [Changelog](CHANGELOG.md)
 - 故事：[繁體中文（香港）](docs/article-zh-hk.md) ·
   [繁體中文（台灣）](docs/article-zh-tw.md) ·
   [English](docs/article-en.md)

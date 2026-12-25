@@ -1,5 +1,7 @@
 # Record repo — assistant protocol
 
+**English** | [繁體中文](README.zh-HK.md)
+
 This private repo is the durable record for our multi-assistant dispatch
 setup. If you are an assistant who just cloned it: read this file first,
 then `STATUS.md`, then check `decisions/` before asking the human anything

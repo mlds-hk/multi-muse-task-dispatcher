@@ -1,5 +1,7 @@
 # Dashboard 安裝指南 — 俾你嘅 Muse 執行
 
+**繁體中文** | [English](INSTALL.en.md)
+
 呢份係 Multi-Muse Task Dispatcher 嘅 **Muse Space 版 Dashboard**
 完整 source：唯讀、無批准掣、手機睇得、任務依賴圖、BLOCKED 內容、
 quota 自報、heartbeat、GPU lock。數據全部即時讀你自己嘅中間層
