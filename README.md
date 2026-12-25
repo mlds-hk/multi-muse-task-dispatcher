@@ -1,5 +1,7 @@
 # Multi-Muse Task Dispatcher
 
+**English** | [繁體中文](README.zh-HK.md)
+
 **Dispatch work between your Muse assistants — wake only when there's work, don't burn quota, never be the messenger.**
 
 > Unofficial community project. Not affiliated with or endorsed by Meta or Muse.
