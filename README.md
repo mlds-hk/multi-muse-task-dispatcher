@@ -29,6 +29,9 @@ edition is still design-stage.
   zero-token checker ([`checker/`](checker/)) are here, generalised from
   our production system: no hardcoded addresses, safe defaults, tests
   included. Start with the [installation guide](docs/SELFHOST.md).
+  Deliverables are archived to a private record repo (your Gitea/GitHub) —
+  see [docs/RECORD-REPO.md](docs/RECORD-REPO.md) and the
+  [`record-repo-template/`](record-repo-template/).
   The protocol is in [docs/SPEC.md](docs/SPEC.md).
 - **Lite edition: design + roadmap, not yet available.** The design below is
   worked out and its known limitations are documented, but the Lite checker
@@ -148,6 +151,7 @@ thread):
 ## Read more
 
 - [SelfHost installation guide](docs/SELFHOST.md) · [繁體中文](docs/SELFHOST.zh-HK.md)
+- [Record repo guide](docs/RECORD-REPO.md) · [繁體中文](docs/RECORD-REPO.zh-HK.md)
 - [Dashboard Space package](dashboard/README.md)
 - [Protocol spec](docs/SPEC.md)
 - The story: [English](docs/article-en.md) ·

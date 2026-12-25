@@ -10,7 +10,7 @@ Code 入面 agent ID 係 **A** 同 **B**，對應返你自己兩個助理：A �
 
 - 一部長開嘅小型 server 或 NAS，有 Docker，喺你助理去到嘅私人網絡（VPN/Tailscale/LAN）。冇嘅話 **[人手]** 準備。
 - 兩個助理，各自環境行到細腳本、發到 HTTP 去你部 server，而且來源 IP 穩定。
-- 可選但建議：一個私人 Git repo（Gitea/GitHub）做持久記錄，存任務檔案、報告同決定。中間層係即時派工枱，Git 係檔案庫。
+- 一個私人 Git repo（你自己嘅 Gitea，或者 GitHub）——**記錄 repo**，係 SelfHost 三層之一。任務檔案、交付物、報告同決定永久存喺嗰度；中間層只係即時派工枱。開法同協議：[RECORD-REPO.zh-HK.md](RECORD-REPO.zh-HK.md)。
 
 ## 保安模式——裝之前先睇
 
@@ -35,6 +35,23 @@ Code 入面 agent ID 係 **A** 同 **B**，對應返你自己兩個助理：A �
    嗰個安裝包——交俾你嘅 Muse 照 [`../dashboard/INSTALL.md`](../dashboard/INSTALL.md) 做。
 
 資料喺 `./data`（SQLite + self-update 版本），同其他服務資料一樣備份。備份放邊 **[人手]** 決定。
+
+## 開記錄 repo
+
+檔案庫層：任務完成嗰陣，接工助理將交付檔案 commit 上私人 Git repo。
+完整協議：[RECORD-REPO.zh-HK.md](RECORD-REPO.zh-HK.md)。簡要步驟：
+
+1. **[人手]** 喺你部 Gitea/GitHub 開私人 repo，例如 `your-record-repo`，
+   用 [`../record-repo-template/`](../record-repo-template/) 做起點。
+2. 每個助理喺自己環境生成 SSH key pair；**[人手]** 你將每條公鑰加做 repo
+   嘅寫入 deploy key（每個助理一條，可獨立撤銷）。私鑰永遠唔離開助理環境。
+3. 每個助理喺**自己環境** set `RECORD_REPO_URL`——例如
+   `ssh://git@your-gitea-host:2222/your-user/your-record-repo.git`。
+   呢個**唔係**中間層設定：中間層完全唔掂記錄 repo，係助理自己
+   `git push` 交付物。唔好填入中間層 `.env`。
+4. 每個助理 clone 一次，驗證 pull/push 到。之後規矩：任務檔案入 `tasks/`、
+   交付物入 `results/<task-id>/`、決定入 `decisions/`、每次 push 前
+   `pull --rebase`、永遠唔准 force push。
 
 ## 每個助理裝 checker
 

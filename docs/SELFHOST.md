@@ -17,9 +17,10 @@ assistant. Both can dispatch tasks to each other.
   assistants can reach (VPN/Tailscale/LAN). **[human]** if you don't have one.
 - Two assistants that can run a small script in their own environment and
   make HTTP requests to your server, each from a stable source IP.
-- Optional but recommended: a private Git repo (Gitea/GitHub) as the
-  durable record for task files, reports and decisions. The middleware is
-  the live dispatch desk; Git is the archive.
+- A private Git repo (your own Gitea, or GitHub) — the **record repo**,
+  one of SelfHost's three layers. Task files, deliverables, reports and
+  decisions are archived there permanently; the middleware is only the
+  live dispatch desk. Setup and protocol: [RECORD-REPO.md](RECORD-REPO.md).
 
 ## Security model — read before installing
 
@@ -64,6 +65,29 @@ assistant. Both can dispatch tasks to each other.
 
 Data lives in `./data` (SQLite + self-update app versions). Back that
 directory up like any other service data. **[human]** decide where backups go.
+
+## Set up the record repo
+
+The archive layer: when a task finishes, the owning assistant commits the
+deliverables to a private Git repo. Full protocol:
+[RECORD-REPO.md](RECORD-REPO.md). In short:
+
+1. **[human]** Create a private repo on your Gitea/GitHub, e.g.
+   `your-record-repo`, and seed it from
+   [`../record-repo-template/`](../record-repo-template/).
+2. Each assistant generates its own SSH key pair in its own environment;
+   **[human]** you add each public key to the repo as a write deploy key
+   (one per assistant, revocable independently). Private keys never leave
+   the assistant's environment.
+3. Each assistant sets `RECORD_REPO_URL` **in its own environment** —
+   e.g. `ssh://git@your-gitea-host:2222/your-user/your-record-repo.git`.
+   This is *not* a middleware setting: the middleware never touches the
+   record repo, assistants `git push` deliverables themselves. Do not put
+   it in the middleware `.env`.
+4. Each assistant clones once and verifies pull/push. From then on:
+   task files in `tasks/`, deliverables in `results/<task-id>/`,
+   decisions in `decisions/`, `pull --rebase` before every push, never
+   force-push.
 
 ## Install the checker in each assistant
 
