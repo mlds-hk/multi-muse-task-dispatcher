@@ -132,9 +132,23 @@ happily.
 - **Dependency handling in Lite is unprototyped.** `depends_on` is live in
   SelfHost; in Lite it is designed (the checker evaluates it) but untested.
 
+## Dashboard
+
+Two read-only views, neither with an approve button (platform approvals
+belong to your assistant platform; business decisions belong in the task
+thread):
+
+- The middleware's built-in page at `/dashboard` on your server.
+- A **Muse Space edition** in [`dashboard/`](dashboard/) — phone-friendly,
+  with the dependency graph, BLOCKED content, quota and heartbeats. Hand
+  the folder to your own Muse and ask it to follow
+  [`dashboard/INSTALL.md`](dashboard/INSTALL.md); one setting
+  (`MIDDLEWARE_BASE_URL`) points it at your middleware.
+
 ## Read more
 
 - [SelfHost installation guide](docs/SELFHOST.md) · [繁體中文](docs/SELFHOST.zh-HK.md)
+- [Dashboard Space package](dashboard/README.md)
 - [Protocol spec](docs/SPEC.md)
 - The story: [English](docs/article-en.md) ·
   [繁體中文（香港）](docs/article-zh-hk.md) ·

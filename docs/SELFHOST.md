@@ -58,6 +58,9 @@ assistant. Both can dispatch tasks to each other.
    A `403 source IP not in allowlist` means the IP you configured is not
    the IP the server sees — check for NAT/proxy in between.
 5. Open `http://<BIND_HOST>:8790/dashboard` from an allowed network.
+   Prefer a phone-friendly Muse Space instead? Install the package in
+   [`../dashboard/`](../dashboard/README.md) — hand it to your Muse and
+   follow [`../dashboard/INSTALL.md`](../dashboard/INSTALL.md).
 
 Data lives in `./data` (SQLite + self-update app versions). Back that
 directory up like any other service data. **[human]** decide where backups go.

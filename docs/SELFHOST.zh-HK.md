@@ -31,6 +31,8 @@ Code 入面 agent ID 係 **A** 同 **B**，對應返你自己兩個助理：A �
 3. `docker compose up -d --build`（`network_mode: host` 必須，程式先見到真來源 IP。）
 4. 驗證：`curl http://<BIND_HOST>:8790/healthz` 應回 `{"health": "ok", ...}`；再由每個助理 `curl http://<BIND_HOST>:8790/api/status`。出 `403 source IP not in allowlist` 即係你填嘅 IP 唔係 server 見到嗰個，檢查中間有冇 NAT/proxy。
 5. 喺允許嘅網絡開 `http://<BIND_HOST>:8790/dashboard`。
+   想用手機友善嘅 Muse Space 版，就裝 [`../dashboard/`](../dashboard/README.md)
+   嗰個安裝包——交俾你嘅 Muse 照 [`../dashboard/INSTALL.md`](../dashboard/INSTALL.md) 做。
 
 資料喺 `./data`（SQLite + self-update 版本），同其他服務資料一樣備份。備份放邊 **[人手]** 決定。
 

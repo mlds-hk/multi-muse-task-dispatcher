@@ -59,9 +59,21 @@ Cloudflare（Workers/D1/Pages）只係可選附加功能——例如兩個 VM �
 - **Lite 嘅護欄係約定。**檢查器一邊嘅限制，原則上持有憑證嘅人可以繞過。同一個主人屋企用可以接受；SelfHost 會中央執行。
 - **Lite 嘅依賴處理未做原型。**`depends_on` 喺 SelfHost 已運行；喺 Lite 係設計好（由檢查器判斷）但未測試。
 
+## Dashboard
+
+兩個唯讀檢視，兩個都冇批准掣（平台批准歸你助理平台，業務決定歸
+任務 thread）：
+
+- 中間層內置頁面：你伺服器上嘅 `/dashboard`。
+- **Muse Space 版**喺 [`dashboard/`](dashboard/)——手機睇得，
+  有依賴圖、BLOCKED 內容、額度同 heartbeat。將個目錄交俾你自己
+  嘅 Muse，叫佢照 [`dashboard/INSTALL.md`](dashboard/INSTALL.md)
+  安裝；得一個設定（`MIDDLEWARE_BASE_URL`）指向你嘅中間層。
+
 ## 延伸閱讀
 
 - [SelfHost 安裝指南](docs/SELFHOST.zh-HK.md) · [English](docs/SELFHOST.md)
+- [Dashboard Space 安裝包](dashboard/README.md)
 - [協議 spec](docs/SPEC.md)（英文）
 - 故事：[繁體中文（香港）](docs/article-zh-hk.md) ·
   [繁體中文（台灣）](docs/article-zh-tw.md) ·

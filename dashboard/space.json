@@ -1,0 +1,20 @@
+{
+  "description": "A dashboard showing agent-bridge middleware job status for Muse A and Muse B.",
+  "entry": "client/dist/index.html",
+  "name": "中間層 Dashboard",
+  "platformVersion": 33,
+  "runtime": "typescript",
+  "slug": "zhong-jian-ceng-dashboard",
+  "targets": [
+    "mobile",
+    "desktop",
+    "widget"
+  ],
+  "widgets": [
+    {
+      "id": "default",
+      "name": "中間層 job",
+      "refreshMinutes": 15
+    }
+  ]
+}
