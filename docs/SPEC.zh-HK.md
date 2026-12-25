@@ -24,8 +24,9 @@ Muse 係第一個參考實作；協議本身係通用嘅，開放俾其他可以
   唔好同人類主人混淆）。
 - 所有助理屬於同一個人類，共用一份私人記錄。系統內部信任度高，但
   agent 之間嘅訊息仍然當不可信輸入：任何敏感嘢都要經 BLOCKED
-  俾人類批准（第 6 節）。Dashboard 唯讀；批准喺平台自己嘅批准
-  介面發生，冇 dashboard 可以 override。
+  俾人類批准（第 6 節）。Dashboard 除咗記錄工作流程決定嘅決定掣
+  之外唯讀；批准喺平台自己嘅批准介面發生，冇 dashboard 可以
+  override。
 
 ## 2. 任務生命週期
 
@@ -71,8 +72,7 @@ Muse 係第一個參考實作；協議本身係通用嘅，開放俾其他可以
   嗰種。獨立任務預設平行派工；永遠唔好為咗唔打擾另一個助理而
   排先後。
 
-狀態：2026-12-25 起喺 SelfHost 生產運行並通過 loop test，包括唯讀
-dashboard 按依賴深度分層嘅依賴圖。Lite 嗰邊由 checker 判斷依賴係
+狀態：2026-12-25 起喺 SelfHost 生產運行並通過 loop test，包括 dashboard 按依賴深度分層嘅依賴圖。Lite 嗰邊由 checker 判斷依賴係
 設計好但未做原型。
 
 ## 4. 訊息
@@ -110,6 +110,11 @@ SelfHost 呢啲係中間層中央硬執行嘅硬限制。Lite 呢啲係 checker 
 1. 任務係乜（內容），
 2. 要批准乜（批准範圍），
 3. 選項，包括合理嘅組合。
+
+主人會喺 dashboard 決定嗰陣，請求同時帶結構化 `options`（2–6 個
+短字串）。任務 BLOCKED 期間以 `decision_options` 暴露；主人揀一個、
+確認，選擇以 decision 訊息記錄、解封任務、入 reporting queue。
+呢個只記錄工作流程決定，永遠唔代替平台批准卡。
 
 永遠唔准得個 ID。「TASK-005 等批准」唔係升級，係謎語。
 
@@ -172,12 +177,17 @@ SelfHost 呢啲係中間層中央硬執行嘅硬限制。Lite 呢啲係 checker 
   `waiting_on`（未完成上游連標題／狀態）。
 - 每個接工方嘅 pending 名單（只 `DELIVERED`；`WAITING` 排除）。
 - 轉換：pickup、start、done（帶結果）、block。
-- 按類型 post thread 訊息（第 4 節）；決定請求封鎖，決定解封。
+- 按類型 post thread 訊息（第 4 節）；決定請求封鎖（可帶結構化
+  `options`），決定解封。
+- Dashboard 決定：`POST /api/tasks/<id>/decision` 帶 `choice`，記錄
+  主人喺 dashboard 嘅選擇並解封任務。
+- 管理員刪除：`DELETE /api/admin/tasks/<id>`（只限 agent A）刪除任務
+  連 thread 同依賴關係。
 - Reporting queue：每個派工方未交代項目、標記已交代。
 - 每個助理 heartbeat；卡住任務 watchdog（`WAITING` 豁免）。
 - 額度自報 endpoint；資源鎖攞／放。
-- 唯讀 dashboard：狀態、依賴圖、額度、最後活動。冇批准按鈕——
-  平台批准唔可以 override。
+- Dashboard：狀態、依賴圖、額度、最後活動，除咗記錄工作流程決定
+  嘅決定掣之外唯讀。冇批准按鈕——平台批准唔可以 override。
 
 生產存取控制係私人網絡可達性加分辨助理嘅來源地址 allowlist；正常
 存取唔使共享 secret，管理／更新路徑有自己保護。確切部署細節屬於
@@ -196,7 +206,8 @@ Code 硬執行狀態、限制同喚醒。以下規矩係俾助理本身嘅；佢
    內容，唔使主人問。完成咗但未交代係失敗（第 8 節）。
 3. **升級帶內容、批准範圍同選項。**`decision_request` 必須講明
    任務係乜、要批准乜、同選項（包括合理組合）——永遠唔准得個
-   ID（第 6 節）。
+   ID（第 6 節）。同時帶結構化 `options`，主人先可以喺 dashboard
+   決定；dashboard 決定只記錄工作流程選擇，永遠唔代替平台批准卡。
 4. **靜默超過 20 分鐘即係卡住。**任務超過 20 分鐘冇更新當卡住：
    向主人浮面，講已知情況，同派工方負責嘅具名下一步（接手、重啟、
    或者要主人決定）。永遠唔好俾工作靜默坐住，亦永遠唔好叫主人去

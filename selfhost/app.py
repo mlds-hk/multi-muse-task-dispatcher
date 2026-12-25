@@ -30,7 +30,7 @@ import urllib.request
 from datetime import datetime, timezone
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-VERSION = "0.5.0"
+VERSION = "0.5.2"
 RESTART_EXIT_CODE = 75
 AGENTS = ("A", "B")
 MSG_TYPES = ("question", "answer", "info", "decision_request", "decision")
@@ -138,7 +138,8 @@ class Bridge:
               seq INTEGER PRIMARY KEY AUTOINCREMENT, task_id TEXT NOT NULL,
               sender TEXT NOT NULL, type TEXT NOT NULL, body TEXT NOT NULL,
               created_at REAL NOT NULL,
-              reported_at REAL, reported_by TEXT DEFAULT '');
+              reported_at REAL, reported_by TEXT DEFAULT '',
+              options TEXT DEFAULT '');
             CREATE TABLE IF NOT EXISTS heartbeats(
               agent TEXT PRIMARY KEY, last_at REAL NOT NULL, detail TEXT DEFAULT '');
             CREATE TABLE IF NOT EXISTS gpu_locks(
@@ -173,6 +174,11 @@ class Bridge:
             if col not in cols(table):
                 self.db.execute(f"ALTER TABLE {table} ADD COLUMN {col} {ddl}")
                 added = True
+        if "options" not in cols("messages"):
+            # v0.5.2: structured decision options (JSON list) on
+            # decision_request messages, for Dashboard decision buttons.
+            self.db.execute(
+                "ALTER TABLE messages ADD COLUMN options TEXT DEFAULT ''")
         if added:
             self.db.execute(
                 "UPDATE messages SET reported_at=created_at, "
@@ -208,7 +214,25 @@ class Bridge:
                   "started_at", "done_at"):
             d[k] = iso(d[k]) if d.get(k) else None
         d["depends_on"], d["waiting_on"] = self._deps(d["id"])
+        d["decision_options"] = self._decision_options(d["id"], d["status"])
         return d
+
+    def _decision_options(self, task_id, status):
+        """Structured options from the latest decision_request, only
+        while the task is BLOCKED awaiting that decision (v0.5.2)."""
+        if status != "BLOCKED":
+            return []
+        row = self.db.execute(
+            "SELECT options FROM messages WHERE task_id=? "
+            "AND type='decision_request' ORDER BY seq DESC LIMIT 1",
+            (task_id,)).fetchone()
+        if row is None or not row["options"]:
+            return []
+        try:
+            opts = json.loads(row["options"])
+        except json.JSONDecodeError:
+            return []
+        return opts if isinstance(opts, list) else []
 
     def _set_status(self, task_id, status, blocked_reason=""):
         t = self.clock()
@@ -283,13 +307,34 @@ class Bridge:
             task = self._task_dict(self._task_row(task_id))
             msgs = self.db.execute(
                 "SELECT seq,sender,type,body,created_at,reported_at,"
-                "reported_by FROM messages WHERE task_id=? ORDER BY seq",
+                "reported_by,options FROM messages WHERE task_id=? "
+                "ORDER BY seq",
                 (task_id,)).fetchall()
             task["messages"] = [
                 {**dict(m), "created_at": iso(m["created_at"]),
+                 "options": json.loads(m["options"]) if m["options"] else [],
                  "reported_at": iso(m["reported_at"]) if m["reported_at"] else None}
                 for m in msgs]
             return task
+
+    def delete_task(self, agent, task_id):
+        """Admin-only hard delete: removes the task, its thread
+        messages and both sides of its dependency rows in one
+        transaction. Only agent A."""
+        if agent != "A":
+            raise BridgeError(403, "delete only agent A can trigger")
+        with self.lock, self.db:
+            row = self._task_row(task_id)
+            title = row["title"]
+            msgs = self.db.execute(
+                "DELETE FROM messages WHERE task_id=?", (task_id,)).rowcount
+            deps = self.db.execute(
+                "DELETE FROM task_deps WHERE task_id=? OR depends_on_id=?",
+                (task_id, task_id)).rowcount
+            self.db.execute("DELETE FROM tasks WHERE id=?", (task_id,))
+            self._event("task_deleted", f"{task_id} by {agent}")
+            return {"deleted": task_id, "title": title,
+                    "messages_deleted": msgs, "deps_deleted": deps}
 
     def list_tasks(self, status=None, owner=None):
         q, args = "SELECT * FROM tasks WHERE 1=1", []
@@ -327,8 +372,9 @@ class Bridge:
         """Unreported thread items for tasks this agent dispatched.
         Covers owner milestones/questions/decision_requests, status
         changes, and the dispatcher's own answers (A answering B must also be reported
-        back). decision messages are pre-reported because the owner
-        already made that decision in chat."""
+        back). Chat decision messages are pre-reported because the
+        owner already made that decision in chat; Dashboard decisions
+        stay unreported so the dispatcher learns the outcome."""
         with self.lock:
             rows = self.db.execute(
                 "SELECT m.seq,m.task_id,m.sender,m.type,m.body,m.created_at,"
@@ -452,11 +498,12 @@ class Bridge:
             return self._task_dict(self._task_row(task_id))
 
     # ---------- thread ----------
-    def post_message(self, agent, task_id, mtype, body):
+    def post_message(self, agent, task_id, mtype, body, options=None):
         if mtype not in MSG_TYPES:
             raise BridgeError(400, f"type must be one of {MSG_TYPES}")
         if not (body or "").strip():
             raise BridgeError(400, "body is required")
+        options = self._validate_options(mtype, options)
         with self.lock, self.db:
             row = self._task_row(task_id)
             if row["status"] == "DONE" and mtype != "info":
@@ -475,8 +522,9 @@ class Bridge:
             rep_at, rep_by = (t, agent) if mtype == "decision" else (None, "")
             cur = self.db.execute(
                 "INSERT INTO messages(task_id,sender,type,body,created_at,"
-                "reported_at,reported_by) VALUES(?,?,?,?,?,?,?)",
-                (task_id, agent, mtype, body, t, rep_at, rep_by))
+                "reported_at,reported_by,options) VALUES(?,?,?,?,?,?,?,?)",
+                (task_id, agent, mtype, body, t, rep_at, rep_by,
+                 json.dumps(options, ensure_ascii=False) if options else ""))
             seq = cur.lastrowid
             escalated = None
             if mtype == "question":
@@ -493,17 +541,7 @@ class Bridge:
             elif mtype == "decision":
                 # Owner decision recorded by A (or B): unblock, reset rounds.
                 if row["status"] == "BLOCKED":
-                    _, waiting_on = self._deps(task_id)
-                    resume = "IN_PROGRESS" if row["started_at"] else (
-                        "ACK_PICKUP" if row["pickup_at"] else (
-                            "WAITING" if waiting_on else "DELIVERED"))
-                    delivered_at = row["delivered_at"]
-                    if resume == "DELIVERED" and not delivered_at:
-                        delivered_at = t
-                    self.db.execute(
-                        "UPDATE tasks SET status=?, blocked_reason='', "
-                        "qa_rounds=0, delivered_at=?, updated_at=? WHERE id=?",
-                        (resume, delivered_at, t, task_id))
+                    self._unblock(row, t)
             self._event("message", f"{task_id} {agent} {mtype}")
             if escalated:
                 self._event("escalate_owner", f"{task_id} {escalated}")
@@ -512,6 +550,76 @@ class Bridge:
                     "type": mtype, "escalated": escalated,
                     "task_status": task["status"],
                     "blocked_reason": task["blocked_reason"]}
+
+    @staticmethod
+    def _validate_options(mtype, options):
+        """Structured decision options (v0.5.2): decision_request only,
+        2-6 non-empty strings, each <=80 chars. Returns cleaned list."""
+        if options is None:
+            return []
+        if mtype != "decision_request":
+            raise BridgeError(400, "options only allowed on decision_request")
+        if not isinstance(options, list) or not 2 <= len(options) <= 6:
+            raise BridgeError(400, "options must be a list of 2-6 strings")
+        cleaned = []
+        for v in options:
+            if not isinstance(v, str) or not v.strip() or len(v.strip()) > 80:
+                raise BridgeError(
+                    400, "each option must be a non-empty string <=80 chars")
+            cleaned.append(v.strip())
+        if len(set(cleaned)) != len(cleaned):
+            raise BridgeError(400, "options must be unique")
+        return cleaned
+
+    def _unblock(self, row, t):
+        """Resume a BLOCKED task after a decision (chat or Dashboard):
+        back to where it was, WAITING if deps unmet and not picked up,
+        QA rounds reset. Caller holds lock+transaction."""
+        task_id = row["id"]
+        _, waiting_on = self._deps(task_id)
+        resume = "IN_PROGRESS" if row["started_at"] else (
+            "ACK_PICKUP" if row["pickup_at"] else (
+                "WAITING" if waiting_on else "DELIVERED"))
+        delivered_at = row["delivered_at"]
+        if resume == "DELIVERED" and not delivered_at:
+            delivered_at = t
+        self.db.execute(
+            "UPDATE tasks SET status=?, blocked_reason='', "
+            "qa_rounds=0, delivered_at=?, updated_at=? WHERE id=?",
+            (resume, delivered_at, t, task_id))
+        return resume
+
+    def decide(self, agent, task_id, choice):
+        """Dashboard decision button: the owner picks one of the
+        decision_request options in the Dashboard instead of chat.
+        Records a decision message that is NOT pre-reported, so it
+        enters the reporting queue and the dispatcher learns the
+        outcome. This records a workflow decision only; it does not
+        replace platform approval cards."""
+        if not isinstance(choice, str) or not choice.strip():
+            raise BridgeError(400, "choice is required")
+        choice = choice.strip()
+        with self.lock, self.db:
+            row = self._task_row(task_id)
+            if row["status"] != "BLOCKED":
+                raise BridgeError(
+                    409, f"cannot decide from {row['status']}; not BLOCKED")
+            options = self._decision_options(task_id, row["status"])
+            if options and choice not in options:
+                raise BridgeError(400, f"choice must be one of {options}")
+            t = self.clock()
+            cur = self.db.execute(
+                "INSERT INTO messages(task_id,sender,type,body,created_at,"
+                "reported_at,reported_by,options) "
+                "VALUES(?,?,'decision',?,?,NULL,'','')",
+                (task_id, agent,
+                 f"Owner decided via Dashboard: {choice}", t))
+            resume = self._unblock(row, t)
+            self._event("dashboard_decision", f"{task_id} {choice} by {agent}")
+            task = self._task_dict(self._task_row(task_id))
+            return {"seq": cur.lastrowid, "task_id": task_id,
+                    "choice": choice, "task_status": resume,
+                    "decision_options": task["decision_options"]}
 
     # ---------- heartbeat / watchdog ----------
     def heartbeat(self, agent, detail=""):
@@ -957,7 +1065,7 @@ class Handler(BaseHTTPRequestHandler):
         if agent is None:
             raise BridgeError(403, "source IP not in allowlist")
         b = self.bridge
-        m = re.match(r"^/api/tasks/([^/]+)(?:/(pickup|start|done|block|messages|origin|archive\.md))?$", path)
+        m = re.match(r"^/api/tasks/([^/]+)(?:/(pickup|start|done|block|messages|origin|decision|archive\.md))?$", path)
         if method == "GET" and path == "/api/status":
             return self._send(200, b.status(read_meta(self.config)))
         if method == "GET" and path == "/api/pending":
@@ -993,7 +1101,11 @@ class Handler(BaseHTTPRequestHandler):
             if method == "POST" and action == "messages":
                 data = self._body()
                 return self._send(201, b.post_message(
-                    agent, task_id, data.get("type", ""), data.get("body", "")))
+                    agent, task_id, data.get("type", ""), data.get("body", ""),
+                    data.get("options")))
+            if method == "POST" and action == "decision":
+                return self._send(200, b.decide(
+                    agent, task_id, self._body().get("choice")))
         if method == "GET" and path == "/api/gpu":
             return self._send(200, b.gpu_status())
         if method == "POST" and path == "/api/gpu/acquire":
@@ -1004,6 +1116,11 @@ class Handler(BaseHTTPRequestHandler):
         if method == "POST" and path == "/api/gpu/release":
             return self._send(200, b.gpu_release(
                 agent, self._body().get("resources", [])))
+        dm = re.match(r"^/api/admin/tasks/([^/]+)$", path)
+        if method == "DELETE" and dm:
+            if agent != "A":
+                raise BridgeError(403, "delete only agent A can trigger")
+            return self._send(200, b.delete_task(agent, dm.group(1)))
         if method == "POST" and path in ("/api/admin/update", "/api/admin/rollback"):
             if agent != "A":
                 raise BridgeError(403, "update/rollback only agent A can trigger")
@@ -1026,6 +1143,12 @@ class Handler(BaseHTTPRequestHandler):
     def do_POST(self):
         try:
             self._dispatch("POST")
+        except BridgeError as e:
+            self._send(e.status, {"error": e.message})
+
+    def do_DELETE(self):
+        try:
+            self._dispatch("DELETE")
         except BridgeError as e:
             self._send(e.status, {"error": e.message})
 

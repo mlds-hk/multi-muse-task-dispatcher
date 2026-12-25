@@ -483,3 +483,88 @@ class DependencyTest(CoreTest):
         self.assertIn("WAITING", page)
         self.assertIn("等緊：graph upstream", page)
         self.assertIn("↓", page)
+
+
+class DeleteTaskTest(CoreTest):
+    def test_a_delete_removes_task_messages_and_deps(self):
+        up = self.task("delete upstream")
+        down = self.b.create_task("A", {"title": "delete downstream",
+                                        "owner": "B",
+                                        "depends_on": [up["id"]]})
+        self.b.post_message("B", up["id"], "info", "note")
+        r = self.b.delete_task("A", up["id"])
+        self.assertEqual(r["deleted"], up["id"])
+        self.assertGreaterEqual(r["messages_deleted"], 1)
+        self.assertEqual(r["deps_deleted"], 1)
+        with self.assertRaises(BridgeError) as cm:
+            self.b.get_task(up["id"])
+        self.assertEqual(cm.exception.status, 404)
+        kept = self.b.get_task(down["id"])
+        self.assertEqual(kept["depends_on"], [])
+
+    def test_delete_missing_404(self):
+        with self.assertRaises(BridgeError) as cm:
+            self.b.delete_task("A", "TASK-00000000-999")
+        self.assertEqual(cm.exception.status, 404)
+
+    def test_b_delete_403_task_unchanged(self):
+        t = self.task("keep me")
+        with self.assertRaises(BridgeError) as cm:
+            self.b.delete_task("B", t["id"])
+        self.assertEqual(cm.exception.status, 403)
+        self.assertEqual(self.b.get_task(t["id"])["status"], "DELIVERED")
+
+
+class DecisionButtonTest(CoreTest):
+    def blocked_with_options(self):
+        t = self.task("decide me")
+        self.b.transition("B", t["id"], "pickup")
+        self.b.transition("B", t["id"], "start")
+        self.b.post_message("B", t["id"], "decision_request",
+                            "先修邊個？", options=["A 先修顯示", "B 先修效能",
+                                               "A+B 一齊修"])
+        return t
+
+    def test_options_exposed_only_while_blocked(self):
+        t = self.blocked_with_options()
+        got = self.b.get_task(t["id"])
+        self.assertEqual(got["status"], "BLOCKED")
+        self.assertEqual(got["decision_options"],
+                         ["A 先修顯示", "B 先修效能", "A+B 一齊修"])
+        msgs = [m for m in got["messages"]
+                if m["type"] == "decision_request"]
+        self.assertEqual(msgs[0]["options"], got["decision_options"])
+
+    def test_decide_unblocks_and_enters_reporting(self):
+        t = self.blocked_with_options()
+        r = self.b.decide("A", t["id"], "A+B 一齊修")
+        self.assertEqual(r["task_status"], "IN_PROGRESS")
+        self.assertEqual(r["decision_options"], [])
+        got = self.b.get_task(t["id"])
+        dec = [m for m in got["messages"] if m["type"] == "decision"]
+        self.assertEqual(len(dec), 1)
+        self.assertIn("Owner decided via Dashboard: A+B 一齊修",
+                      dec[0]["body"])
+        queue = self.b.reporting_queue("A")["items"]
+        self.assertIn(dec[0]["seq"], [i["seq"] for i in queue])
+
+    def test_decide_rejects_unknown_choice_and_non_blocked(self):
+        t = self.blocked_with_options()
+        with self.assertRaises(BridgeError) as cm:
+            self.b.decide("A", t["id"], "C 唔做")
+        self.assertEqual(cm.exception.status, 400)
+        self.b.decide("A", t["id"], "A 先修顯示")
+        with self.assertRaises(BridgeError) as cm:
+            self.b.decide("A", t["id"], "A 先修顯示")
+        self.assertEqual(cm.exception.status, 409)
+
+    def test_options_validation(self):
+        t = self.task("validate options")
+        for bad in (["only one"], ["a", "a"], ["a", ""], "notalist",
+                    [str(i) for i in range(7)]):
+            with self.assertRaises(BridgeError):
+                self.b.post_message("B", t["id"], "decision_request",
+                                    "q?", options=bad)
+        with self.assertRaises(BridgeError):
+            self.b.post_message("B", t["id"], "question", "q?",
+                                options=["a", "b"])

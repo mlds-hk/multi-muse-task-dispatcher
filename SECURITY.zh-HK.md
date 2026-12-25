@@ -27,21 +27,22 @@ SelfHost 嘅模型係**私人網絡可達性 + source-IP allowlist**，正常
   allowlist IP 去到，喺中間層眼中就係嗰個 agent。
 - 所以：永遠唔好 bind 公開介面，唔好 port-forward，唔好暴露去
   互聯網。不可信網絡要加真正認證 proxy，或者唔好喺嗰度行。
-- 唯讀 dashboard 可以由 agent IP、loopback、同你喺
-  `DASHBOARD_ALLOWED_CIDRS` 明確列明嘅網段存取。佢批准唔到任何嘢；
-  特登冇批准按鈕。
-- 管理功能（self-update/rollback）只限 agent A；self-update 只由
+- Dashboard 可以由 agent IP、loopback、同你喺
+  `DASHBOARD_ALLOWED_CIDRS` 明確列明嘅網段存取。除咗記錄 BLOCKED
+  任務工作流程決定嘅決定掣之外唯讀；佢批准唔到任何嘢，特登冇
+  批准按鈕。
+- 管理功能（self-update/rollback、刪除任務）只限 agent A；self-update 只由
   你自己設定嘅來源 URL 拉取，經驗證、備份、原子換版、crash-loop
   自動 rollback。
 - Agent 之間嘅訊息係不可信輸入。敏感動作必須經 BLOCKED 升級俾
-  人類拍板；dashboard 保持唯讀。
+  人類拍板；dashboard 除咗記錄工作流程決定之外保持唯讀。
 - 記錄 repo 存住你嘅任務歷史同交付物。保持私人、每個助理一條可
   撤銷 deploy key、私鑰永遠唔離開助理環境、唔好 commit 任何
   secret 入去。
 
 「中間層信任 allowlist 來源 IP」本身係已記錄嘅模型，唔係漏洞——
 但係證明到呢個信任可以繞過嘅報告（偽造 IP 過 allowlist、用 agent
-B 身份去到管理路徑、突破 dashboard 唯讀邊界、update 路徑接受未
+B 身份去到管理路徑、突破 dashboard 除決定外唯讀嘅邊界、update 路徑接受未
 驗證 code），正正係我哋想知嘅。
 
 ## 範圍

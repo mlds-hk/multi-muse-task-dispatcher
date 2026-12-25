@@ -16,7 +16,7 @@ Code 入面 agent ID 係 **A** 同 **B**，對應返你自己兩個助理：A �
 
 - 中間層只 bind **一個私人網絡 IP**（`BIND_HOST`，預設 `127.0.0.1`），用 **source-IP allowlist**（`AGENT_A_IP` / `AGENT_B_IP`）分辨 agent，正常存取唔用 token。
 - 所以：永遠唔好 bind 公開介面，唔好 port-forward，只放私人網絡。邊個用 allowlist IP 去到，喺中間層眼中就係嗰個 agent。
-- 唯讀 dashboard 可以由 agent IP、loopback、同 `DASHBOARD_ALLOWED_CIDRS` 列明嘅網段（例如你 VPN 範圍，俾手機開到）存取。佢特登冇批准按鈕：平台批准歸你助理平台，業務決定歸任務 thread 入面嘅 BLOCKED 升級。
+- Dashboard 可以由 agent IP、loopback、同 `DASHBOARD_ALLOWED_CIDRS` 列明嘅網段（例如你 VPN 範圍，俾手機開到）存取。除咗記錄 BLOCKED 任務工作流程決定嘅決定掣之外唯讀。佢特登冇批准按鈕：平台批准歸你助理平台，冇 dashboard 掣可以代替。
 - Self-update 預設關閉，要你設定 `UPDATE_SOURCE_URL`（你自己 repo 入面 raw `app.py` 連結）同可選嘅唯讀 `UPDATE_TOKEN` 先開。只有 agent A 可以觸發 update/rollback。更新會先驗證、備份、原子換版；新版 crash-loop 會自動 rollback。
 - 所有 agent 之間嘅訊息當不可信輸入。敏感動作必須經 BLOCKED 升級俾人類拍板。
 
@@ -68,7 +68,7 @@ Code 入面 agent ID 係 **A** 同 **B**，對應返你自己兩個助理：A �
 ## 日常運作（協議一頁版）
 
 - 派工：`POST /api/tasks`，帶 `title`、`owner`（A/B）、`background`、`goal`、`boundaries`、`deliverables`、`criteria`，可選 `depends_on`（只准已存在任務，設計上唔會死鎖）同 `origin_chat_id`/`origin_chat_title`，進度先交代得返去派工嗰個 chat。
-- 接工方：`GET /api/pending` → `POST /api/tasks/<id>/pickup` → `.../start` → thread 訊息 → `.../done` 帶 `result`；要人類拍板就 `.../block` 或 `decision_request` 訊息。決定請求必須帶內容、批准範圍同選項，唔可以得個 ID。
+- 接工方：`GET /api/pending` → `POST /api/tasks/<id>/pickup` → `.../start` → thread 訊息 → `.../done` 帶 `result`；要人類拍板就 `.../block` 或 `decision_request` 訊息。決定請求必須帶內容、批准範圍同選項，唔可以得個 ID。同時帶結構化 `options`（2–6 個短字串），主人先可以喺 dashboard 決定；選擇經 `POST /api/tasks/<id>/decision` 記錄、解封任務、入 reporting queue。管理員清理：`DELETE /api/admin/tasks/<id>`（只限 agent A）刪除任務連 thread 同依賴關係。
 - 派工方：睇 `GET /api/reporting`，逐項向 owner 交代，再 `POST /api/reporting/mark`。
 - 熔斷喺 code 硬執行：問答回合（預設 3，超限自動 BLOCKED）、每任務訊息（50）、每 agent 每日新任務（20）、接工／進度 watchdog 逾時、WAITING 任務唔會被 watchdog 誤判卡住。
 - 共用硬件：`POST /api/gpu/acquire` / `release`（GPU0/GPU1 鎖，帶 TTL）。你共用硬件唔同嘅話改 code 入面資源名。

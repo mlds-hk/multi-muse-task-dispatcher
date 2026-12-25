@@ -3,8 +3,9 @@
 [繁體中文](INSTALL.md) | **English**
 
 This is the complete source of the **Muse Space edition dashboard** for
-Multi-Muse Task Dispatcher: read-only, no approve button, phone-friendly,
-task dependency graph, BLOCKED content, quota self-reports, heartbeats,
+Multi-Muse Task Dispatcher: read-only apart from decision buttons, no
+approve button, phone-friendly, task dependency graph, BLOCKED content
+with decision buttons, quota self-reports, heartbeats,
 GPU locks. All data is read live from your own middleware (the
 `selfhost/` one in this repo); nothing is mirrored into the Space
 database.
@@ -79,9 +80,11 @@ token/secret. This dashboard has no tables of its own
   `server/src/actions.ts` fetches through the egress tunnel proxy
   (`hatch-egress-proxy:3130`). That pattern is already in the package;
   use it as-is.
-- Read-only endpoints only: `/api/status`, `/api/pending`,
-  `/api/tasks?owner=A|B&status=...`, `/api/tasks/<id>`. Two actions:
-  `getDashboard`, `getTask`, both read-only.
+- Read endpoints: `/api/status`, `/api/pending`,
+  `/api/tasks?owner=A|B&status=...`, `/api/tasks/<id>`. Three actions:
+  `getDashboard` and `getTask` read-only; `submitDecision` is the only
+  write, recording the owner's workflow decision on a BLOCKED task
+  (POST `/api/tasks/<id>/decision`).
 - Task shape (parsed defensively in code; missing older fields won't
   break it):
   - Status `WAITING`: held until dependencies finish; included in
@@ -94,8 +97,11 @@ token/secret. This dashboard has no tables of its own
 - If the middleware is unreachable, show a clear error — no fake data,
   no pretending to be live. Do not change that behaviour.
 - **Never add an approve button.** Platform approvals belong to your
-  assistant platform, business decisions belong in the task thread's
-  BLOCKED escalation; the dashboard only shows you what is happening.
+  assistant platform and no dashboard button can replace them. Decision
+  buttons record a workflow decision only: shown only when
+  `decision_options` is non-empty, with a confirmation panel; success
+  refreshes and shows the recorded choice, failure shows the reason.
+  Keep the boundary fine print.
 
 ## Verification checklist (confirm each item before finishing)
 
@@ -108,8 +114,10 @@ token/secret. This dashboard has no tables of its own
       when they don't
 - [ ] Chinese/English switch works (top of page; widget follows the
       same choice)
-- [ ] Read-only: no approve button, no write operations at all;
-      BLOCKED shows the decision_request content for you to read
+- [ ] Read-only apart from decision buttons: no approve button; a
+      BLOCKED task with `decision_options` shows decision buttons,
+      confirming records the decision, unblocks, and shows it recorded;
+      failure shows the reason
 - [ ] Widget works (one line: is any job running; BLOCKED alerts
       first)
 - [ ] 30-second auto-refresh + manual refresh work; unreachable

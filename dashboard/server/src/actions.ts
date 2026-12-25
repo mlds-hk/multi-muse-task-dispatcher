@@ -7,9 +7,9 @@
 // proxy（port 3130）係 runtime 去私有網絡嘅路。連唔到就誠實回
 // ok:false + 錯誤原因，前端明確顯示，唔用假數據、唔扮即時。
 //
-// 只讀：呢度故意冇任何寫入 action（approve decision 等）。
-// decision 會解封 BLOCKED 任務，要你（owner）明確批准先可以加；
-// 平台批准掣唔可以俾 dashboard 代替，所以呢度永遠唔加批准按鈕。
+// 除決定掣外只讀：唯一寫入 action 係 submitDecision，記錄 owner 喺
+// Dashboard 揀嘅工作流程決定、解封 BLOCKED 任務。佢唔係平台批准掣，
+// 代替唔到助理平台自己嘅批准卡。
 
 import { defineAction, z, type ActionsModule } from "@hatch/space-sdk";
 
@@ -20,6 +20,31 @@ const EGRESS_PROXY = "http://hatch-egress-proxy:3130";
 const TIMEOUT_MS = 15_000;
 
 class BridgeError extends Error {}
+
+async function bridgePost(path: string, body: unknown): Promise<unknown> {
+  let res: Response;
+  try {
+    res = await fetch(MIDDLEWARE_BASE_URL + path, {
+      method: "POST",
+      signal: AbortSignal.timeout(TIMEOUT_MS),
+      headers: { accept: "application/json", "content-type": "application/json" },
+      body: JSON.stringify(body),
+      proxy: EGRESS_PROXY,
+    } as RequestInit & { proxy: string });
+  } catch {
+    throw new BridgeError(
+      "連唔到中間層，決定未記錄。可能係你部伺服器冇開或者私有網絡 tunnel 唔通，撳重新整理再試。",
+    );
+  }
+  const data: unknown = await res.json().catch(() => null);
+  if (!res.ok) {
+    const msg = asString(asRecord(data).error);
+    throw new BridgeError(
+      msg || `中間層拒絕咗個決定（HTTP ${res.status}）`,
+    );
+  }
+  return data;
+}
 
 async function bridgeJson(path: string): Promise<unknown> {
   let res: Response;
@@ -75,6 +100,7 @@ const taskSchema = z.object({
   status: z.string(),
   dependsOn: z.array(z.string()),
   waitingOn: z.array(waitingOnSchema),
+  decisionOptions: z.array(z.string()),
   blockedReason: z.string(),
   goal: z.string(),
   boundaries: z.string(),
@@ -111,6 +137,14 @@ const dashboardResponse = z.object({
   quota: z.record(z.string(), quotaSchema),
   tasks: z.array(taskSchema),
   blockedEscalations: z.array(taskSchema),
+});
+
+const decisionResponse = z.object({
+  ok: z.boolean(),
+  error: z.string().nullable(),
+  taskId: z.string(),
+  choice: z.string(),
+  taskStatus: z.string().nullable(),
 });
 
 const taskResponse = z.object({
@@ -188,6 +222,11 @@ function parseTask(raw: unknown): Task | null {
     status: asString(t.status) || "UNKNOWN",
     dependsOn: parseDependsOn(t.depends_on),
     waitingOn: parseWaitingOn(t.waiting_on),
+    decisionOptions: Array.isArray(t.decision_options)
+      ? t.decision_options.filter(
+          (v): v is string => typeof v === "string" && v !== "",
+        )
+      : [],
     blockedReason: asString(t.blocked_reason),
     goal: asString(t.goal),
     boundaries: asString(t.boundaries),
@@ -383,6 +422,41 @@ export const Actions = {
           fetchedAt: new Date().toISOString(),
           task: null,
           messages: [],
+        };
+      }
+    },
+  }),
+
+  submitDecision: defineAction({
+    description:
+      "記錄 owner 喺 Dashboard 對 BLOCKED 任務嘅工作流程決定（揀 decision_request 嘅其中一個選項），解封任務。只記錄決定，唔代替平台批准卡。",
+    request: z.object({
+      id: z.string().trim().min(1).max(80),
+      choice: z.string().trim().min(1).max(80),
+    }),
+    response: decisionResponse,
+    handler: async (_ctx, args): Promise<z.infer<typeof decisionResponse>> => {
+      try {
+        const raw = await bridgePost(
+          `/api/tasks/${encodeURIComponent(args.id)}/decision`,
+          { choice: args.choice },
+        );
+        const record = asRecord(raw);
+        return {
+          ok: true,
+          error: null,
+          taskId: args.id,
+          choice: asString(record.choice) || args.choice,
+          taskStatus: asNullableString(record.task_status),
+        };
+      } catch (e) {
+        return {
+          ok: false,
+          error:
+            e instanceof BridgeError ? e.message : "決定未記錄，未知錯誤。",
+          taskId: args.id,
+          choice: args.choice,
+          taskStatus: null,
         };
       }
     },

@@ -27,8 +27,9 @@ Two editions implement the same protocol:
 - All assistants belong to the same human and share one private record.
   Trust inside the system is high, but inter-agent messages are still
   treated as untrusted input: anything sensitive requires human approval
-  via BLOCKED (section 6). Dashboards are read-only; approvals happen on
-  the platform's own approval surfaces, which no dashboard can override.
+  via BLOCKED (section 6). Dashboards are read-only apart from decision
+  buttons that record a workflow decision; approvals happen on the
+  platform's own approval surfaces, which no dashboard can override.
 
 ## 2. Task lifecycle
 
@@ -82,7 +83,7 @@ was given, so reports can go back there).
   interrupting the other assistant.
 
 Status: live and loop-tested in SelfHost production (2026-12-25), including
-a read-only dashboard dependency graph layered by dependency depth. In
+a dashboard dependency graph layered by dependency depth. In
 Lite, dependency evaluation by the checker is designed but unprototyped.
 
 ## 4. Messages
@@ -121,6 +122,13 @@ A decision request must carry, in plain language:
 1. what the task is (content),
 2. what approval is being asked for (scope),
 3. the options, including combinations where they make sense.
+
+Where the owner will decide from a dashboard, the request also carries
+structured `options` (2–6 short strings). While the task is BLOCKED the
+task exposes them as `decision_options`; the owner picks one, confirms,
+and the choice is recorded as a decision message that unblocks the task
+and enters the reporting queue. This records a workflow decision only —
+it never replaces a platform approval card.
 
 Never an ID alone. "TASK-005 awaiting approval" is not an escalation; it is
 a riddle.
@@ -196,13 +204,18 @@ production system. Installation: [SELFHOST.md](SELFHOST.md).
   `depends_on`, and `waiting_on` (unfinished upstreams with title/status).
 - Pending list per worker (DELIVERED only; WAITING excluded).
 - Transitions: pickup, start, done (with result), block.
-- Post thread messages by type (section 4); decision requests block,
-  decisions unblock.
+- Post thread messages by type (section 4); decision requests block
+  (optionally carrying structured `options`), decisions unblock.
+- Dashboard decision: `POST /api/tasks/<id>/decision` with `choice`
+  records the owner's pick from the dashboard and unblocks the task.
+- Admin delete: `DELETE /api/admin/tasks/<id>` (agent A only) removes a
+  task with its thread and dependency rows.
 - Reporting queue: unreported items per dispatcher, mark-as-reported.
 - Heartbeat per assistant; watchdog for stuck tasks (WAITING exempt).
 - Quota self-report endpoint; resource lock acquire/release.
-- Read-only dashboard: states, dependency graph, quota, last activity.
-  No approval buttons — platform approvals cannot be overridden.
+- Dashboard: states, dependency graph, quota, last activity, read-only
+  apart from decision buttons that record a workflow decision. No
+  approval buttons — platform approvals cannot be overridden.
 
 Access control in production is by private-network reachability plus
 source-address allowlisting that distinguishes the assistants; normal
@@ -229,7 +242,10 @@ own long-term instructions.
 3. **Escalations carry content, scope and options.** A
    `decision_request` must say what the task is, what approval is being
    asked for, and the options (including combinations where they make
-   sense) — never an ID alone (section 6).
+   sense) — never an ID alone (section 6). Include structured `options`
+   so the owner can decide from the dashboard; a dashboard decision
+   records the workflow choice only and never replaces a platform
+   approval card.
 4. **Silence over 20 minutes means stuck.** A task with no update for
    over 20 minutes is treated as stuck: surface it to the owner with
    what is known and a named next step owned by the dispatcher (take

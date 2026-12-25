@@ -61,12 +61,14 @@ Cloudflare（Workers/D1/Pages）只係可選附加功能——例如兩個 VM �
 
 ## Dashboard
 
-兩個唯讀檢視，兩個都冇批准掣（平台批准歸你助理平台，業務決定歸
-任務 thread）：
+兩個檢視，除咗記錄工作流程決定嘅決定掣之外唯讀（平台批准歸你助理
+平台，冇 dashboard 掣可以代替）：
 
 - 中間層內置頁面：你伺服器上嘅 `/dashboard`。
 - **Muse Space 版**喺 [`dashboard/`](dashboard/)——手機睇得，
-  有依賴圖、BLOCKED 內容、額度同 heartbeat。將個目錄交俾你自己
+  有依賴圖、BLOCKED 內容、額度同 heartbeat。任務 BLOCKED 而帶結構化
+  選項嗰陣，會出決定掣：揀一個、確認，決定記錄入任務 thread，任務
+  解封。將個目錄交俾你自己
   嘅 Muse，叫佢照 [`dashboard/INSTALL.md`](dashboard/INSTALL.md)
   安裝；得一個設定（`MIDDLEWARE_BASE_URL`）指向你嘅中間層。
 
@@ -85,6 +87,6 @@ Cloudflare（Workers/D1/Pages）只係可選附加功能——例如兩個 VM �
 
 ## 免責聲明
 
-Multi-Muse Task Dispatcher 係一套通用模式同協議。佢唔會自動化任何平台嘅介面，與 Meta、Muse 或任何 AI 平台無關，亦未獲其認可。你有責任遵守你使用嘅服務嘅條款。所有代理之間嘅訊息都應視為不可信輸入：敏感動作必須經人類批准（BLOCKED），dashboard 應該唯讀。
+Multi-Muse Task Dispatcher 係一套通用模式同協議。佢唔會自動化任何平台嘅介面，與 Meta、Muse 或任何 AI 平台無關，亦未獲其認可。你有責任遵守你使用嘅服務嘅條款。所有代理之間嘅訊息都應視為不可信輸入：敏感動作必須經人類批准（BLOCKED），dashboard 除咗記錄工作流程決定之外應該唯讀。
 
 由 MLDS Limited（香港）維護。

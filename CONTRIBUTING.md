@@ -28,9 +28,9 @@ assistants, with a SelfHost reference implementation and a Lite design.
   state transitions and wake-up rules must be enforced by plain code.
   Changes that move a hard limit into "the assistant should…" wording
   will be asked to move it back.
-- **Dashboards stay read-only.** No approval buttons: platform approvals
-  belong to the assistant platform, business decisions belong in the
-  task thread as BLOCKED escalations.
+- **Dashboards stay read-only apart from decision buttons** that record
+  a workflow decision. No approval buttons: platform approvals belong
+  to the assistant platform and cannot be replaced by a dashboard.
 - **Fail closed.** Empty allowlists refuse to start; unreachable
   backends show errors, never fake data.
 

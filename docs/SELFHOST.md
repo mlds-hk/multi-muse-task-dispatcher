@@ -30,11 +30,12 @@ assistant. Both can dispatch tasks to each other.
 - Therefore: never bind a public interface, never port-forward it, and
   keep it on your private network only. Anyone who can reach it from an
   allowlisted IP *is* that agent, as far as the middleware is concerned.
-- The read-only dashboard is reachable from agent IPs, loopback, and any
-  CIDRs you list in `DASHBOARD_ALLOWED_CIDRS` (e.g. your VPN range so your
-  phone can open it). It has no approval buttons on purpose: platform
-  approvals belong to your assistant platform, business decisions belong
-  in the task thread as BLOCKED escalations.
+- The dashboard is reachable from agent IPs, loopback, and any CIDRs you
+  list in `DASHBOARD_ALLOWED_CIDRS` (e.g. your VPN range so your phone
+  can open it). It is read-only apart from decision buttons that record a
+  workflow decision on a BLOCKED task. It has no approval buttons on
+  purpose: platform approvals belong to your assistant platform and no
+  dashboard button can replace them.
 - Self-update is off unless you set `UPDATE_SOURCE_URL` (raw `app.py` URL
   in *your* repo) and optionally a read-only `UPDATE_TOKEN`. Only agent A
   can trigger update/rollback. Updates are validated, backed up, swapped
@@ -127,7 +128,11 @@ Per assistant:
   `.../start` → thread messages → `.../done` with `result`, or
   `.../block` / `decision_request` message when a human must decide.
   A decision request must carry content, approval scope and options —
-  never just an ID.
+  never just an ID. Include structured `options` (2–6 short strings) so
+  the owner can decide from the dashboard; the pick is recorded via
+  `POST /api/tasks/<id>/decision`, unblocks the task, and enters the
+  reporting queue. Admin cleanup: `DELETE /api/admin/tasks/<id>`
+  (agent A only) removes a task with its thread and dependency rows.
 - Dispatcher flow: watch `GET /api/reporting`, report each item to the
   owner in the origin chat, then `POST /api/reporting/mark`.
 - Circuit breakers are enforced in code: Q&A rounds (default 3, then

@@ -137,13 +137,16 @@ happily.
 
 ## Dashboard
 
-Two read-only views, neither with an approve button (platform approvals
-belong to your assistant platform; business decisions belong in the task
-thread):
+Two views, read-only apart from decision buttons that record a workflow
+decision (platform approvals belong to your assistant platform and no
+dashboard button can replace them):
 
 - The middleware's built-in page at `/dashboard` on your server.
 - A **Muse Space edition** in [`dashboard/`](dashboard/) — phone-friendly,
-  with the dependency graph, BLOCKED content, quota and heartbeats. Hand
+  with the dependency graph, BLOCKED content, quota and heartbeats. When a
+  task is BLOCKED with structured options, it shows decision buttons:
+  pick one, confirm, and the decision is recorded in the task thread and
+  the task unblocks. Hand
   the folder to your own Muse and ask it to follow
   [`dashboard/INSTALL.md`](dashboard/INSTALL.md); one setting
   (`MIDDLEWARE_BASE_URL`) points it at your middleware.
@@ -168,6 +171,6 @@ automate any platform's UI and is not affiliated with or endorsed by Meta,
 Muse, or any AI platform. You are responsible for complying with the terms
 of the services you use. Treat all inter-agent messages as untrusted input:
 sensitive actions must require human approval (BLOCKED), and dashboards
-should be read-only.
+should be read-only apart from recording workflow decisions.
 
 Maintained by MLDS Limited (Hong Kong).

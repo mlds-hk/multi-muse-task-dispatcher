@@ -3,7 +3,8 @@
 **繁體中文** | [English](INSTALL.en.md)
 
 呢份係 Multi-Muse Task Dispatcher 嘅 **Muse Space 版 Dashboard**
-完整 source：唯讀、無批准掣、手機睇得、任務依賴圖、BLOCKED 內容、
+完整 source：除決定掣外唯讀、無批准掣、手機睇得、任務依賴圖、
+BLOCKED 內容同決定掣、
 quota 自報、heartbeat、GPU lock。數據全部即時讀你自己嘅中間層
 （repo 入面 `selfhost/` 嗰個），唔鏡像入 Space 資料庫。
 
@@ -68,7 +69,9 @@ quota 自報、heartbeat、GPU lock。數據全部即時讀你自己嘅中間層
   喺包入面，照用。
 - 只讀 endpoints：`/api/status`、`/api/pending`、
   `/api/tasks?owner=A|B&status=...`、`/api/tasks/<id>`。
-  Action 得兩個：`getDashboard`、`getTask`，全部只讀。
+  Action 三個：`getDashboard`、`getTask` 只讀；`submitDecision` 係
+  唯一寫入，記錄 owner 對 BLOCKED 任務嘅工作流程決定（POST
+  `/api/tasks/<id>/decision`）。
 - 任務形狀（code 已防禦式解析，舊欄位缺失都唔會爆）：
   - 狀態 `WAITING`：等依賴完成先放行，counts 包埋。
   - 每件任務有 `depends_on: string[]` 同
@@ -77,8 +80,10 @@ quota 自報、heartbeat、GPU lock。數據全部即時讀你自己嘅中間層
     section 隱藏。
 - 連唔到中間層就明確顯示錯誤，唔用假數據、唔扮即時——呢個行為
   唔好改。
-- **永遠唔好加批准按鈕。**平台批准歸你助理平台，業務決定歸任務
-  thread 入面嘅 BLOCKED 升級；dashboard 只負責俾你睇。
+- **永遠唔好加批准按鈕。**平台批准歸你助理平台，冇 dashboard 掣
+  可以代替。決定掣只記錄工作流程決定：`decision_options` 非空先出
+  掣、㩒完要確認面板、成功 refresh 顯示已記錄、失敗顯示原因；界線
+  細字唔好刪。
 
 ## 驗證清單（完成前逐項確認）
 
@@ -87,8 +92,8 @@ quota 自報、heartbeat、GPU lock。數據全部即時讀你自己嘅中間層
 - [ ] WAITING 卡片寫明「等緊：上游標題」
 - [ ] 有依賴關係時依賴圖 section 出現；冇嗰陣 section 隱藏
 - [ ] 中／英切換正常（頁頂切換，Widget 跟同一選擇）
-- [ ] 唯讀：冇批准掣、冇任何寫入操作；BLOCKED 只顯示
-      decision_request 內容俾你睇
+- [ ] 除決定掣外唯讀：冇批准掣；BLOCKED 帶 `decision_options` 先出
+      決定掣，確認後記錄決定、解封、顯示已記錄；失敗顯示原因
 - [ ] Widget 正常（一句答有冇 job 做緊，BLOCKED 優先警示）
 - [ ] 30 秒自動更新 + 手動重新整理正常；連唔到時顯示錯誤而唔係假數據
 - [ ] `MIDDLEWARE_BASE_URL` 已改成你自己中間層地址，唔係範例值

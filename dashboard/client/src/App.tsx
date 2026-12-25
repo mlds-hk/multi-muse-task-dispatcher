@@ -1,13 +1,14 @@
-// 中間層 Dashboard — 只讀。你一眼睇到 Muse A/B 有冇 job 做緊、
+// 中間層 Dashboard — 除決定掣外只讀。你一眼睇到 Muse A/B 有冇 job 做緊、
 // 邊件 BLOCKED 等佢拍板、任務依賴圖（邊件等邊件）、GPU lock、
 // quota、heartbeat。
 // 數據經 server action 即時 fetch 中間層（8790），前端唔掂私有 IP。
-// 冇寫入/approve 按鈕：批 decision 仍然經聊天室同中間層協議。
+// 唯一寫入係 BLOCKED 任務嘅決定掣：記錄工作流程決定、解封任務；
+// 佢唔係平台批准掣，代替唔到助理平台自己嘅批准卡。
 // 中／英文切換：介面文字全雙語（任務標題、thread 內容係數據，唔譯），
 // 選擇存 localStorage，預設中文。
 
 import { useEffect, useMemo, useState } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { SafeAreaTopScrim } from "@hatch/space-sdk/client";
 import { api, type ApiResponse } from "./api";
 import { buildDependencyLayers } from "./dependencyGraph";
@@ -110,6 +111,15 @@ const STR = {
     threadCount: (n: number) => `Thread（${n} 條）`,
     noMessages: "（無訊息）",
     decisionRequest: "decision_request · 要你決定",
+    decideTitle: "需要你拍板",
+    decideHint:
+      "揀一個，決定會記錄入任務 thread 並解封任務。呢度只記錄工作流程決定，唔代替平台批准卡。",
+    decideConfirm: (choice: string) => `確認決定：「${choice}」？`,
+    decideSubmit: "確認記錄",
+    decideCancel: "取消",
+    decideSubmitting: "記錄緊…",
+    decideDone: (choice: string) => `已記錄決定：「${choice}」，任務已解封。`,
+    decideFailed: (e: string) => `決定未記錄：${e}`,
     langToggleAria: "切換語言",
   },
   en: {
@@ -204,6 +214,16 @@ const STR = {
     threadCount: (n: number) => (n === 1 ? "Thread (1 message)" : `Thread (${n} messages)`),
     noMessages: "(no messages)",
     decisionRequest: "decision_request · needs your decision",
+    decideTitle: "Your call",
+    decideHint:
+      "Pick one — the decision is recorded in the task thread and unblocks the task. This records a workflow decision only; it does not replace platform approval cards.",
+    decideConfirm: (choice: string) => `Confirm decision: "${choice}"?`,
+    decideSubmit: "Record decision",
+    decideCancel: "Cancel",
+    decideSubmitting: "Recording…",
+    decideDone: (choice: string) =>
+      `Decision recorded: "${choice}" — task unblocked.`,
+    decideFailed: (e: string) => `Decision not recorded: ${e}`,
     langToggleAria: "Switch language",
   },
 };
@@ -540,6 +560,100 @@ function ThreadView({ taskId, lang }: { taskId: string; lang: Lang }) {
   );
 }
 
+function DecisionButtons({ task, lang }: { task: Task; lang: Lang }) {
+  const s: Strings = STR[lang];
+  const queryClient = useQueryClient();
+  const [pending, setPending] = useState<string | null>(null);
+  const [doneChoice, setDoneChoice] = useState<string | null>(null);
+  const mutation = useMutation({
+    mutationFn: (choice: string) =>
+      api.submitDecision({ id: task.id, choice }),
+    onSuccess: (res) => {
+      if (res.ok) {
+        setDoneChoice(res.choice);
+        setPending(null);
+        void queryClient.invalidateQueries({ queryKey: ["dashboard"] });
+        void queryClient.invalidateQueries({ queryKey: ["task", task.id] });
+      }
+    },
+  });
+  if (doneChoice) {
+    return (
+      <p
+        className="mt-2.5 rounded-lg p-2.5 text-sm font-medium"
+        style={{ color: "var(--ok)", border: "1px solid var(--ok)" }}
+        role="status"
+      >
+        {s.decideDone(doneChoice)}
+      </p>
+    );
+  }
+  const failed =
+    mutation.data && !mutation.data.ok
+      ? mutation.data.error
+      : mutation.isError
+        ? String(mutation.error)
+        : null;
+  return (
+    <div
+      className="mt-2.5 rounded-lg p-3"
+      style={{ border: "1px solid var(--bad)" }}
+    >
+      <p className="text-sm font-semibold" style={{ color: "var(--bad)" }}>
+        {s.decideTitle}
+      </p>
+      <p className="mt-1 text-xs leading-snug text-[var(--dim)]">
+        {s.decideHint}
+      </p>
+      {pending ? (
+        <div className="mt-2.5">
+          <p className="text-sm font-medium">{s.decideConfirm(pending)}</p>
+          <div className="mt-2 flex flex-wrap gap-2">
+            <button
+              type="button"
+              disabled={mutation.isPending}
+              onClick={() => mutation.mutate(pending)}
+              className="inline-flex min-h-9 items-center rounded-lg px-3.5 text-sm font-semibold"
+              style={{
+                backgroundColor: "var(--accent)",
+                color: "var(--on-accent)",
+              }}
+            >
+              {mutation.isPending ? s.decideSubmitting : s.decideSubmit}
+            </button>
+            <button
+              type="button"
+              disabled={mutation.isPending}
+              onClick={() => setPending(null)}
+              className="inline-flex min-h-9 items-center rounded-lg bg-[var(--surface-2)] px-3.5 text-sm font-semibold text-[var(--text)]"
+            >
+              {s.decideCancel}
+            </button>
+          </div>
+        </div>
+      ) : (
+        <div className="mt-2.5 flex flex-wrap gap-2">
+          {task.decisionOptions.map((choice) => (
+            <button
+              key={choice}
+              type="button"
+              onClick={() => setPending(choice)}
+              className="inline-flex min-h-9 items-center rounded-lg bg-[var(--surface-2)] px-3.5 text-sm font-semibold text-[var(--text)]"
+            >
+              {choice}
+            </button>
+          ))}
+        </div>
+      )}
+      {failed && (
+        <p className="mt-2 text-sm font-medium" style={{ color: "var(--bad)" }} role="alert">
+          {s.decideFailed(failed)}
+        </p>
+      )}
+    </div>
+  );
+}
+
 function TaskCard({ task, now, lang }: { task: Task; now: number; lang: Lang }) {
   const s: Strings = STR[lang];
   const [open, setOpen] = useState(task.status === "BLOCKED");
@@ -578,6 +692,9 @@ function TaskCard({ task, now, lang }: { task: Task; now: number; lang: Lang }) 
         >
           {s.blockedReason(task.blockedReason)}
         </p>
+      )}
+      {task.status === "BLOCKED" && task.decisionOptions.length > 0 && (
+        <DecisionButtons task={task} lang={lang} />
       )}
       {task.status === "WAITING" &&
         (task.waitingOn.length > 0 || task.dependsOn.length > 0) && (

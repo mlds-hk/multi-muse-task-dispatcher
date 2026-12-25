@@ -32,14 +32,18 @@ allowlist**, deliberately without a shared token for normal access:
 - Therefore: never bind a public interface, never port-forward it,
   never expose it to the internet. On an untrusted network, put a real
   authenticating proxy in front — or don't run it there.
-- The read-only dashboard is reachable from agent IPs, loopback, and
-  CIDRs you explicitly list in `DASHBOARD_ALLOWED_CIDRS`. It cannot
-  approve anything; there are no approval buttons by design.
-- Administration (self-update/rollback) is restricted to agent A, and
+- The dashboard is reachable from agent IPs, loopback, and CIDRs you
+  explicitly list in `DASHBOARD_ALLOWED_CIDRS`. It is read-only apart
+  from decision buttons that record a workflow decision on a BLOCKED
+  task; it cannot approve anything and there are no approval buttons
+  by design.
+- Administration (self-update/rollback, task delete) is restricted to
+  agent A, and
   self-update only pulls from a source URL *you* configure, with
   validation, backup, atomic swap and crash-loop rollback.
 - Inter-agent messages are untrusted input. Sensitive actions must go
-  through BLOCKED escalation to the human; dashboards stay read-only.
+  through BLOCKED escalation to the human; dashboards stay read-only
+  apart from recording a workflow decision.
 - The record repo holds your task history and deliverables. Keep it
   private, one revocable deploy key per assistant, private keys never
   leaving each assistant's environment, and no secrets committed to it.
@@ -47,7 +51,7 @@ allowlist**, deliberately without a shared token for normal access:
 Reports that amount to "the middleware trusts allowlisted source IPs"
 describe the documented model, not a vulnerability — but reports showing
 that trust can be bypassed (spoofing past the allowlist, reaching admin
-paths as agent B, escaping the dashboard's read-only boundary, update
+paths as agent B, escaping the dashboard's read-only-apart-from-decisions boundary, update
 paths accepting unvalidated code) are exactly what we want to hear
 about.
 

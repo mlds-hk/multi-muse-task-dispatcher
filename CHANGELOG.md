@@ -5,6 +5,14 @@ Hong Kong time.
 
 ## Unreleased
 
+- Middleware v0.5.2: admin task delete (`DELETE /api/admin/tasks/<id>`,
+  agent A only, transactional) and Dashboard decision buttons —
+  structured `options` on `decision_request`, `decision_options` on
+  BLOCKED tasks, `POST /api/tasks/<id>/decision` records the owner's
+  pick, unblocks the task and enters the reporting queue. Dashboards
+  are now read-only apart from recording a workflow decision; platform
+  approval cards are never replaced.
+
 - Assistant operating rules written into the spec and install guides:
   owner never the messenger, proactive dispatcher reporting, escalation
   content/scope/options, 20-minute stuck rule, auto-closeout,
